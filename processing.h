@@ -5,11 +5,13 @@
 #include "statistics.h"
 
 /* Обрабатывает поток измерений из fp (interactive = 1 для stdin).
+   Накопленные значения Q записывает в qarr (массив должен быть
+   инициализирован вызывающей функцией; освобождает его тоже вызывающая).
    Возвращает 0 при успехе, 1 при ошибке чтения или нехватке памяти. */
-int process_stream(FILE* fp, const Settings* settings, int interactive);
+int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* qarr);
 
-/* Открывает файл, обрабатывает его и закрывает; возвращает 0 при успехе. */
-int process_file(const char* fname, const Settings* settings);
+/* Открывает файл, обрабатывает его в qarr и закрывает; возвращает 0 при успехе. */
+int process_file(const char* fname, const Settings* settings, QArray* qarr);
 
 /* Выводит приветствие, назначение программы и справку по меню. */
 void print_banner(void);

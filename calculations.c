@@ -4,7 +4,7 @@
 int calculate_q(double x, double* q) {
     double d;
 
-    if (q == NULL) {
+    if (q == NULL || !isfinite(x)) {
         return 1;
     }
 
@@ -27,15 +27,15 @@ int calculate_q(double x, double* q) {
 int is_x_valid(double x, const Settings* settings) {
     double log_arg;
 
-    if (settings == NULL) {
+    if (settings == NULL || !isfinite(x)) {
         return 0;
     }
     if (x < settings->x_min || x > settings->x_max) {
         return 0;
     }
 
-    log_arg = x - settings->x_min + 2.0;
-    if (x < settings->norm_lo && log_arg <= 0.0) {
+    log_arg = x - X_MIN + 2.0;
+    if (x < X_NORM_LO && log_arg <= 0.0) {
         return 0;
     }
 

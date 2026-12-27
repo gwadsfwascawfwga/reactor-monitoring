@@ -1,4 +1,5 @@
 #include "processing.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,18 +46,14 @@ static void skip_rest_of_line(FILE* fp) {
     }
 }
 
-int process_stream(FILE* fp, const Settings* settings, int interactive) {
+int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* qarr) {
     double x, q;
     int result, ch, valid_line, index = 0, good = 0, bad = 0, alarms = 0;
     state_t state;
-    QArray qarr;
-    Statistics st;
 
-    if (fp == NULL || settings == NULL) {
+    if (fp == NULL || settings == NULL || qarr == NULL) {
         return 1;
     }
-
-    qarray_init(&qarr);
 
     printf("\n  № |        X |        Q | Состояние\n");
     printf("----+----------+----------+-------------------------\n");
@@ -68,6 +65,9 @@ int process_stream(FILE* fp, const Settings* settings, int interactive) {
             int quit = interactive && (first == 'q' || first == 'Q');
 
             if (quit || first == EOF) {
+                if (quit) {
+                    skip_rest_of_line(fp);
+                }
                 break;
             }
             line_empty = (first == '\n' || first == '\r');
@@ -106,9 +106,8 @@ int process_stream(FILE* fp, const Settings* settings, int interactive) {
             continue;
         }
 
-        if (qarray_push(&qarr, q) != 0) {
+        if (qarray_push(qarr, q) != 0) {
             puts("Ошибка выделения памяти для накопления Q!");
-            qarray_free(&qarr);
             return 1;
         }
 
@@ -123,29 +122,16 @@ int process_stream(FILE* fp, const Settings* settings, int interactive) {
 
     if (ferror(fp)) {
         puts("Ошибка при чтении потока данных!");
-        qarray_free(&qarr);
         return 1;
     }
 
     printf("\nКорректных измерений: %d, некорректных записей: %d, тревог: %d\n",
            good, bad, alarms);
 
-    if (good >= STAT_TO) {
-        if (statistics_calc(qarr.data, qarr.count, STAT_FROM, STAT_TO, &st) == 0) {
-            statistics_print(&st);
-        } else {
-            puts("Не удалось рассчитать статистику!");
-        }
-    } else {
-        printf("Для статистики Q[%d..%d] требуется не менее %d корректных измерений.\n",
-               STAT_FROM, STAT_TO, STAT_TO);
-    }
-
-    qarray_free(&qarr);
     return 0;
 }
 
-int process_file(const char* fname, const Settings* settings) {
+int process_file(const char* fname, const Settings* settings, QArray* qarr) {
     FILE* fp = fopen(fname, "rt");
     int result;
 
@@ -154,7 +140,7 @@ int process_file(const char* fname, const Settings* settings) {
         return 1;
     }
 
-    result = process_stream(fp, settings, 0);
+    result = process_stream(fp, settings, 0, qarr);
     fclose(fp);
     return result;
 }
@@ -169,10 +155,13 @@ static int read_double(const char* prompt, double* value) {
         return 1;
     }
     v = strtod(line, &endptr);
+    if (endptr == line) {
+        return 1;
+    }
     while (*endptr == ' ' || *endptr == '\t' || *endptr == '\r' || *endptr == '\n') {
         endptr++;
     }
-    if (endptr == line || *endptr != '\0') {
+    if (*endptr != '\0') {
         return 1;
     }
     *value = v;
@@ -189,14 +178,32 @@ static int read_int(const char* prompt, int* value) {
         return 1;
     }
     v = strtol(line, &endptr, 10);
+    if (endptr == line) {
+        return 1;
+    }
     while (*endptr == ' ' || *endptr == '\t' || *endptr == '\r' || *endptr == '\n') {
         endptr++;
     }
-    if (endptr == line || *endptr != '\0') {
+    if (*endptr != '\0') {
         return 1;
     }
     *value = (int)v;
     return 0;
+}
+
+static void report_statistics(const double* data, int n) {
+    Statistics st;
+
+    if (n >= STAT_TO) {
+        if (statistics_calc(data, n, STAT_FROM, STAT_TO, &st) == 0) {
+            statistics_print(&st);
+        } else {
+            puts("Не удалось рассчитать статистику!");
+        }
+    } else {
+        printf("Для статистики Q[%d..%d] требуется не менее %d корректных измерений.\n",
+               STAT_FROM, STAT_TO, STAT_TO);
+    }
 }
 
 int run_menu(void) {
@@ -233,50 +240,82 @@ int run_menu(void) {
             puts("Завершение работы программы.");
             return rc;
 
-        case 1:
+        case 1: {
+            QArray qarr;
+            int alarms = 0;
+            int mem_err = 0;
+
             fill_grid(x, N_MEAS, settings.x_min, settings.x_max);
             puts("\nРавномерная сетка X (N = 60):");
             printf("\n  № |        X |        Q | Состояние\n");
             printf("----+----------+----------+-------------------------\n");
-            {
-                QArray qarr;
-                Statistics st;
-                int alarms = 0;
-                qarray_init(&qarr);
-                for (i = 0; i < N_MEAS; i++) {
-                    calculate_q(x[i], &q);
-                    qarray_push(&qarr, q);
-                    print_measurement(i + 1, x[i], q, classify_state(x[i], q, &settings));
-                    if (classify_state(x[i], q, &settings) == STATE_ALARM) {
-                        alarms++;
-                    }
+            qarray_init(&qarr);
+            for (i = 0; i < N_MEAS; i++) {
+                if (calculate_q(x[i], &q) != 0) {
+                    puts("Ошибка вычисления Q для точки сетки — обработка остановлена.");
+                    mem_err = 1;
+                    break;
                 }
+                if (qarray_push(&qarr, q) != 0) {
+                    puts("Ошибка выделения памяти для накопления Q!");
+                    mem_err = 1;
+                    break;
+                }
+                print_measurement(i + 1, x[i], q, classify_state(x[i], q, &settings));
+                if (classify_state(x[i], q, &settings) == STATE_ALARM) {
+                    alarms++;
+                }
+            }
+            if (!mem_err) {
                 printf("\nКорректных измерений: %d, некорректных записей: 0, тревог: %d\n",
                        N_MEAS, alarms);
-                if (statistics_calc(qarr.data, qarr.count, STAT_FROM, STAT_TO, &st) == 0) {
-                    statistics_print(&st);
-                }
-                qarray_free(&qarr);
+                report_statistics(qarr.data, qarr.count);
             }
+            qarray_free(&qarr);
             break;
+        }
 
-        case 2:
+        case 2: {
+            QArray qarr;
+
             puts("\nВведите значения X по одному в строке. Для завершения введите q.");
-            rc = process_stream(stdin, &settings, 1);
+            qarray_init(&qarr);
+            rc = process_stream(stdin, &settings, 1, &qarr);
+            if (rc == 0) {
+                report_statistics(qarr.data, qarr.count);
+            }
+            qarray_free(&qarr);
             break;
+        }
 
-        case 3:
-            rc = process_file("data.txt", &settings);
+        case 3: {
+            QArray qarr;
+
+            qarray_init(&qarr);
+            rc = process_file("data.txt", &settings, &qarr);
+            if (rc == 0) {
+                report_statistics(qarr.data, qarr.count);
+            }
+            qarray_free(&qarr);
             break;
+        }
 
-        case 4:
+        case 4: {
+            QArray qarr;
+
             printf("Введите имя файла (по умолчанию data.txt): ");
             if (fgets(fname, sizeof(fname), stdin) == NULL) {
                 fname[0] = '\0';
             }
             fname[strcspn(fname, "\r\n")] = '\0';
-            rc = process_file((fname[0] != '\0') ? fname : "data.txt", &settings);
+            qarray_init(&qarr);
+            rc = process_file((fname[0] != '\0') ? fname : "data.txt", &settings, &qarr);
+            if (rc == 0) {
+                report_statistics(qarr.data, qarr.count);
+            }
+            qarray_free(&qarr);
             break;
+        }
 
         case 5: {
             double lcl, xmin, xmax, lo, hi;
@@ -286,6 +325,11 @@ int run_menu(void) {
                 read_double("Новая нижняя граница штатного режима (°C): ", &lo) != 0 ||
                 read_double("Новая верхняя граница штатного режима (°C): ", &hi) != 0) {
                 puts("Ошибка ввода параметров — настройки не изменены.");
+                break;
+            }
+            if (!isfinite(lcl) || !isfinite(xmin) || !isfinite(xmax) ||
+                !isfinite(lo) || !isfinite(hi)) {
+                puts("Некорректные границы — настройки не изменены.");
                 break;
             }
             if (xmin < 0.0 || xmax <= xmin + 2.0 || lo <= xmin || hi >= xmax || hi <= lo) {
