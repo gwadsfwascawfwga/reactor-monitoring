@@ -31,21 +31,6 @@ $$
 X → [is_x_valid: диапазон и ОДЗ] → f(X) → Q → [CONTROL: Q < LCL, X вне 35..65] → STATE → статистика Q[21..31]
 ```
 
-![Конвейер обработки данных](schemes/overview.drawio)
-
-```mermaid
-flowchart LR
-    X["Вход X (°C, 10..100)"] --> V["is_x_valid()"]
-    V -->|"корректно"| F["calculate_q(): f(X)"]
-    F --> Q["Q"]
-    Q --> C{"CONTROL: Q &lt; LCL?"}
-    C -->|"да"| A["STATE_ALARM"]
-    C -->|"нет"| W{"X вне [35; 65]?"}
-    W -->|"да"| N1["STATE_WARNING"]
-    W -->|"нет"| N2["STATE_NORMAL"]
-    Q --> S["statistics_calc(Q[21..31])"]
-```
-
 ## 2. Математическая модель
 
 Показатель `Q` задаётся кусочно-заданной функцией:
@@ -123,15 +108,15 @@ typedef enum {
 
 ### Блок-схемы алгоритмов
 
-Схемы созданы для [app.diagrams.net](https://app.diagrams.net) — файлы `.drawio` можно открыть и отредактировать в редакторе.
+![Конвейер обработки данных](schemes/overview.png)
 
-| Файл | Модуль / алгоритм |
-|---|---|
-| [schemes/overview.drawio](schemes/overview.drawio) | Конвейер `X → f(X) → Q → CONTROL → STATE` |
-| [schemes/main.drawio](schemes/main.drawio) | `main.c` / `run_menu()` |
-| [schemes/calculations.drawio](schemes/calculations.drawio) | `calculations.c`: расчёт `Q` и классификация состояния |
-| [schemes/processing.drawio](schemes/processing.drawio) | `processing.c`: потоковая обработка |
-| [schemes/statistics.drawio](schemes/statistics.drawio) | `statistics.c`: расчёт статистики |
+![main.c / run_menu()](schemes/main.png)
+
+![calculations.c / calculate_q и classify_state](schemes/calculations.png)
+
+![processing.c / process_stream](schemes/processing.png)
+
+![statistics.c / statistics_calc](schemes/statistics.png)
 
 ### Текстовое описание блок-схемы обработки одного измерения
 
@@ -292,7 +277,7 @@ reactor_monitor.exe
 | `processing.h`, `processing.c` | Меню, приветствие, потоковое чтение/валидация записей, вывод измерений, интеграция со статистикой |
 | `statistics.h`, `statistics.c` | Динамический массив `QArray`, расчёт и вывод статистики `Q[21..31]` |
 | `data.txt`, `data_test.txt`, `data_errors.txt`, `data_extrema.txt`, `data_empty.txt` | Тестовые наборы входных данных |
-| `schemes/*.drawio` | Блок-схемы для [app.diagrams.net](https://app.diagrams.net) |
+| `schemes/*.png`, `schemes/*.drawio` | Блок-схемы алгоритмов |
 
 ## 12. Заключение
 
