@@ -48,8 +48,8 @@ static void skip_rest_of_line(FILE* fp) {
 
 int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* qarr) {
     double x, q;
-    int result, ch, valid_line, index = 0, good = 0, bad = 0, alarms = 0;
-    int records = 0;   /* номер числовой записи = номер измерения для Q[21..31] */
+    int result, ch, valid_line, good = 0, bad = 0, alarms = 0;
+    int records = 0;
     state_t state;
 
     if (fp == NULL || settings == NULL || qarr == NULL) {
@@ -94,8 +94,6 @@ int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* 
             continue;
         }
 
-        /* Каждая числовая запись получает свой номер измерения; отклонённая
-           запись сохраняет номер, в массив пишется NaN (см. statistics). */
         records++;
         if (!is_x_valid(x, settings)) {
             if (x < settings->x_min || x > settings->x_max) {
@@ -128,7 +126,6 @@ int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* 
         }
 
         good++;
-        index++;
         state = classify_state(x, q, settings);
         print_measurement(records, x, q, state);
         if (state == STATE_ALARM) {
@@ -281,8 +278,6 @@ int run_menu(void) {
             for (i = 0; i < N_MEAS; i++) {
                 state_t st;
                 if (!is_x_valid(x[i], &settings) || calculate_q(x[i], &q) != 0) {
-                    /* Точка сохраняет свой номер в сетке: в массив пишем NaN,
-                       чтобы Q[21..31] соответствовали номерам измерений сетки. */
                     printf("%3d | %8.2f | X вне области определения Q — пропуск.\n", i + 1, x[i]);
                     if (qarray_push(&qarr, NAN) != 0) {
                         puts("Ошибка выделения памяти для накопления Q!");
