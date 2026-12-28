@@ -9,7 +9,7 @@ int calculate_q(double x, double* q) {
     }
 
     if (x < X_NORM_LO) {
-        d = x - X_NORM_LO + 2.0;   /* ln(X - 35 + 2) = ln(X - 33), как в задании */
+        d = x - X_NORM_LO + 2.0;
         if (d <= 0.0) {
             return 1;
         }
