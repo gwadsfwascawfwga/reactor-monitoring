@@ -10,7 +10,7 @@
         <mxCell id="n2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=14;fixedSize=1;" value="X &lt; 35 ?" vertex="1">
           <mxGeometry height="80" width="268" x="426" y="156" as="geometry" />
         </mxCell>
-        <mxCell id="n3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=14;" value="*q = 4·ln(X − 10 + 2) + 15;&lt;br&gt;return 0" vertex="1">
+        <mxCell id="n3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=14;" value="*q = 4·ln(X − 35 + 2) + 15;&lt;br&gt;return 0" vertex="1">
           <mxGeometry height="72" width="360" x="880" y="160" as="geometry" />
         </mxCell>
         <mxCell id="n4" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=14;fixedSize=1;" value="X ≤ 65 ?" vertex="1">

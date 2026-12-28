@@ -9,7 +9,7 @@ int calculate_q(double x, double* q) {
     }
 
     if (x < X_NORM_LO) {
-        d = x - X_MIN + 2.0;
+        d = x - X_NORM_LO + 2.0;   /* ln(X - 35 + 2) = ln(X - 33), как в задании */
         if (d <= 0.0) {
             return 1;
         }
@@ -34,7 +34,7 @@ int is_x_valid(double x, const Settings* settings) {
         return 0;
     }
 
-    log_arg = x - X_MIN + 2.0;
+    log_arg = x - X_NORM_LO + 2.0;   /* аргумент ln на левой ветви: X - 33 */
     if (x < X_NORM_LO && log_arg <= 0.0) {
         return 0;
     }

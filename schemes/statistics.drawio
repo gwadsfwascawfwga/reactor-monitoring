@@ -7,7 +7,7 @@
         <mxCell id="n1" parent="1" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fontSize=14;" value="НАЧАЛО statistics_calc" vertex="1">
           <mxGeometry height="64" width="440" x="340" y="20" as="geometry" />
         </mxCell>
-        <mxCell id="n2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=14;fixedSize=1;" value="q != NULL, n &gt;= 31,&lt;br&gt;1 &lt;= from &lt;= to &lt;= n ?" vertex="1">
+        <mxCell id="n2" parent="1" style="rhombus;whiteSpace=wrap;html=1;fontSize=14;fixedSize=1;" value="q != NULL, n &gt; 0,&lt;br&gt;1 &lt;= from &lt;= to &lt;= n ?" vertex="1">
           <mxGeometry height="90" width="340" x="390" y="154" as="geometry" />
         </mxCell>
         <mxCell id="n3" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fontSize=14;" value="return 1" vertex="1">

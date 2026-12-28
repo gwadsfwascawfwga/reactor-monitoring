@@ -49,6 +49,7 @@ static void skip_rest_of_line(FILE* fp) {
 int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* qarr) {
     double x, q;
     int result, ch, valid_line, index = 0, good = 0, bad = 0, alarms = 0;
+    int records = 0;   /* номер числовой записи = номер измерения для Q[21..31] */
     state_t state;
 
     if (fp == NULL || settings == NULL || qarr == NULL) {
@@ -93,15 +94,30 @@ int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* 
             continue;
         }
 
+        /* Каждая числовая запись получает свой номер измерения; отклонённая
+           запись сохраняет номер, в массив пишется NaN (см. statistics). */
+        records++;
         if (!is_x_valid(x, settings)) {
-            printf("X = %.2f вне допустимого диапазона [%.2f; %.2f] — пропуск.\n",
-                   x, settings->x_min, settings->x_max);
+            if (x < settings->x_min || x > settings->x_max) {
+                printf("X = %.2f вне допустимого диапазона [%.2f; %.2f] — пропуск.\n",
+                       x, settings->x_min, settings->x_max);
+            } else {
+                printf("X = %.2f вне области определения Q (ln требует X > 33) — пропуск.\n", x);
+            }
+            if (qarray_push(qarr, NAN) != 0) {
+                puts("Ошибка выделения памяти для накопления Q!");
+                return 1;
+            }
             bad++;
             continue;
         }
 
         if (calculate_q(x, &q) != 0) {
             printf("X = %.2f: ошибка вычисления Q — пропуск.\n", x);
+            if (qarray_push(qarr, NAN) != 0) {
+                puts("Ошибка выделения памяти для накопления Q!");
+                return 1;
+            }
             bad++;
             continue;
         }
@@ -114,7 +130,7 @@ int process_stream(FILE* fp, const Settings* settings, int interactive, QArray* 
         good++;
         index++;
         state = classify_state(x, q, settings);
-        print_measurement(index, x, q, state);
+        print_measurement(records, x, q, state);
         if (state == STATE_ALARM) {
             alarms++;
         }
@@ -193,6 +209,18 @@ static int read_int(const char* prompt, int* value) {
 
 static void report_statistics(const double* data, int n) {
     Statistics st;
+    int k, incomplete = 0;
+
+    for (k = STAT_FROM - 1; k < STAT_TO && k < n; k++) {
+        if (isnan(data[k])) {
+            incomplete = 1;
+        }
+    }
+    if (incomplete) {
+        printf("Статистика Q[%d..%d] не рассчитана: в интервале есть отклонённые точки.\n",
+               STAT_FROM, STAT_TO);
+        return;
+    }
 
     if (n >= STAT_TO) {
         if (statistics_calc(data, n, STAT_FROM, STAT_TO, &st) == 0) {
@@ -242,7 +270,7 @@ int run_menu(void) {
 
         case 1: {
             QArray qarr;
-            int alarms = 0;
+            int alarms = 0, good = 0, bad = 0;
             int mem_err = 0;
 
             fill_grid(x, N_MEAS, settings.x_min, settings.x_max);
@@ -251,24 +279,34 @@ int run_menu(void) {
             printf("----+----------+----------+-------------------------\n");
             qarray_init(&qarr);
             for (i = 0; i < N_MEAS; i++) {
-                if (calculate_q(x[i], &q) != 0) {
-                    puts("Ошибка вычисления Q для точки сетки — обработка остановлена.");
-                    mem_err = 1;
-                    break;
+                state_t st;
+                if (!is_x_valid(x[i], &settings) || calculate_q(x[i], &q) != 0) {
+                    /* Точка сохраняет свой номер в сетке: в массив пишем NaN,
+                       чтобы Q[21..31] соответствовали номерам измерений сетки. */
+                    printf("%3d | %8.2f | X вне области определения Q — пропуск.\n", i + 1, x[i]);
+                    if (qarray_push(&qarr, NAN) != 0) {
+                        puts("Ошибка выделения памяти для накопления Q!");
+                        mem_err = 1;
+                        break;
+                    }
+                    bad++;
+                    continue;
                 }
                 if (qarray_push(&qarr, q) != 0) {
                     puts("Ошибка выделения памяти для накопления Q!");
                     mem_err = 1;
                     break;
                 }
-                print_measurement(i + 1, x[i], q, classify_state(x[i], q, &settings));
-                if (classify_state(x[i], q, &settings) == STATE_ALARM) {
+                good++;
+                st = classify_state(x[i], q, &settings);
+                print_measurement(i + 1, x[i], q, st);
+                if (st == STATE_ALARM) {
                     alarms++;
                 }
             }
             if (!mem_err) {
-                printf("\nКорректных измерений: %d, некорректных записей: 0, тревог: %d\n",
-                       N_MEAS, alarms);
+                printf("\nКорректных измерений: %d, некорректных записей: %d, тревог: %d\n",
+                       good, bad, alarms);
                 report_statistics(qarr.data, qarr.count);
             }
             qarray_free(&qarr);
